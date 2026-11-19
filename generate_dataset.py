@@ -1,106 +1,125 @@
+import time
 import numpy as np
 import pandas as pd
+from numba import njit, prange
 
-def evaluate_empirical_quantities_smnlms(tau_vector, beta_vector, n_vector, sigmanu2_vector, sigmax2_vector, number_of_iterations, number_of_last_iterations, number_of_repeats):
-    mse = np.zeros((len(tau_vector), len(beta_vector), len(n_vector), len(sigmanu2_vector), len(sigmax2_vector)))
-    msd = np.zeros((len(tau_vector), len(beta_vector), len(n_vector), len(sigmanu2_vector), len(sigmax2_vector)))
-    pup = np.zeros((len(tau_vector), len(beta_vector), len(n_vector), len(sigmanu2_vector), len(sigmax2_vector)))
 
-    total_combinations = len(tau_vector) * len(beta_vector) * len(n_vector) * len(sigmanu2_vector) * len(sigmax2_vector)
-    combination_count = 0
+@njit(parallel=True, fastmath=True)
+def evaluate_smnlms_numba(
+    tau_arr, beta_arr, n_arr, sigmanu2_arr, sigmax2_arr,
+    number_of_iterations, number_of_last_iterations, number_of_repeats
+):
+    total_combinations = len(tau_arr)
+    mse = np.zeros(total_combinations, dtype=np.float64)
+    msd = np.zeros(total_combinations, dtype=np.float64)
+    pup = np.zeros(total_combinations, dtype=np.float64)
 
-    for tau_index in range(len(tau_vector)):
-        for beta_index in range(len(beta_vector)):
-            for n_index in range(len(n_vector)):
-                for sigmanu2_index in range(len(sigmanu2_vector)):
-                    for sigmax2_index in range(len(sigmax2_vector)):
-                        combination_count += 1
-                        print(f"Combination {combination_count}/{total_combinations}")
+    inv_denom = 1.0 / (number_of_repeats * number_of_last_iterations)
+    steady_start = number_of_iterations - number_of_last_iterations
 
-                        tau = tau_vector[tau_index]
-                        beta = beta_vector[beta_index]
-                        n_filter = n_vector[n_index]
-                        sigmanu2 = sigmanu2_vector[sigmanu2_index]
-                        sigmax2 = sigmax2_vector[sigmax2_index]
+    for idx in prange(total_combinations):
+        tau = tau_arr[idx]
+        beta = beta_arr[idx]
+        n_filter = int(n_arr[idx])
+        sigmanu2 = sigmanu2_arr[idx]
+        sigmax2 = sigmax2_arr[idx]
 
-                        for repeat in range(number_of_repeats):
-                            wk = np.zeros((n_filter, 1))
-                            w0 = np.random.randn(n_filter, 1)
-                            x = np.sqrt(sigmax2) * np.random.randn(number_of_iterations + n_filter - 1, 1)
-                            d = np.convolve(w0[:, 0], x[:, 0])
-                            d += np.sqrt(sigmanu2) * np.random.randn(len(d))
-                            gamma = np.sqrt(tau * sigmanu2)
+        sqrt_sigmax2 = np.sqrt(sigmax2)
+        sqrt_sigmanu2 = np.sqrt(sigmanu2)
+        gamma = np.sqrt(tau * sigmanu2)
 
-                            for k in range(n_filter, number_of_iterations + n_filter - 1):
-                                iteration = k - n_filter + 1
-                                xk = x[k:k - n_filter:-1]
-                                yk = np.dot(wk.T, xk)
-                                ek = d[k] - yk
+        mse_acc = 0.0
+        msd_acc = 0.0
+        pup_acc = 0.0
 
-                                if abs(ek) > gamma:
-                                    #mu = 1.0 - gamma / abs(ek)
-                                    wk = wk + (beta / np.dot(xk.T, xk)) * ek * xk
+        for _ in range(number_of_repeats):
+            wk = np.zeros(n_filter, dtype=np.float64)
+            w0 = np.random.randn(n_filter)
+            x = sqrt_sigmax2 * np.random.randn(number_of_iterations + n_filter - 1)
 
-                                    if iteration > number_of_iterations - number_of_last_iterations:
-                                        pup[tau_index, beta_index, n_index, sigmanu2_index, sigmax2_index] += 1.0 / (number_of_repeats * number_of_last_iterations)
+            for k in range(n_filter, number_of_iterations + n_filter - 1):
+                iteration = k - n_filter + 1
 
-                                if iteration > number_of_iterations - number_of_last_iterations:
-                                    norm_diff_squared = np.linalg.norm(wk - w0) ** 2
-                                    msd[tau_index, beta_index, n_index, sigmanu2_index, sigmax2_index] += norm_diff_squared / (number_of_repeats * number_of_last_iterations)
-                                    mse[tau_index, beta_index, n_index, sigmanu2_index, sigmax2_index] += (ek.item() ** 2) / (number_of_repeats * number_of_last_iterations)
+                # Calcula yk = wk^T xk, dk_clean = w0^T xk e s_k = ||xk||^2 em uma única passada
+                yk = 0.0
+                dk_clean = 0.0
+                sk = 0.0
+                for i in range(n_filter):
+                    x_val = x[k - i]
+                    yk += wk[i] * x_val
+                    dk_clean += w0[i] * x_val
+                    sk += x_val * x_val
+
+                dk = dk_clean + sqrt_sigmanu2 * np.random.randn()
+                ek = dk - yk
+
+                if abs(ek) > gamma and sk > 0.0:
+                    step = (beta / sk) * ek
+                    for i in range(n_filter):
+                        wk[i] += step * x[k - i]
+
+                    if iteration > steady_start:
+                        pup_acc += inv_denom
+
+                if iteration > steady_start:
+                    norm_diff_sq = 0.0
+                    for i in range(n_filter):
+                        diff = wk[i] - w0[i]
+                        norm_diff_sq += diff * diff
+                    msd_acc += norm_diff_sq * inv_denom
+                    mse_acc += (ek * ek) * inv_denom
+
+        mse[idx] = mse_acc
+        msd[idx] = msd_acc
+        pup[idx] = pup_acc
 
     return mse, msd, pup
+
 
 if __name__ == '__main__':
     tau_vector = np.linspace(0.1, 2.5, 5)
     beta_vector = np.linspace(0.1, 1.0, 10)
-    n_vector = [5, 10, 20]
-    sigmanu2_vector = np.power(10.0, np.arange(-5, 0, 1), dtype=float)
-    sigmax2_vector = np.power(10.0, np.arange(0, 3, 1), dtype=float)
+    n_vector = np.array([5, 10, 20, 30, 40], dtype=np.int64)
+    sigmanu2_vector = np.power(10.0, np.arange(-5, 1, 1), dtype=float)  # 10^-5 até 10^0
+    sigmax2_vector = np.power(10.0, np.arange(-1, 3, 1), dtype=float)   # 10^-1 até 10^2
 
-    # Steady-state requires total iterations to exceed observation window
     number_of_iterations = 1500
     number_of_last_iterations = 300
     number_of_repeats = 20
 
-    print("Generating SMNLMS dataset...")
-    mse, msd, pup = evaluate_empirical_quantities_smnlms(
-        tau_vector,
-        beta_vector,
-        n_vector,
-        sigmanu2_vector,
-        sigmax2_vector,
-        number_of_iterations,
-        number_of_last_iterations,
-        number_of_repeats
+    # Gera todas as combinações em arrays 1D para paralelizar 100% dos núcleos
+    grid = np.meshgrid(
+        tau_vector, beta_vector, n_vector, sigmanu2_vector, sigmax2_vector,
+        indexing='ij'
+    )
+    tau_arr = grid[0].ravel()
+    beta_arr = grid[1].ravel()
+    n_arr = grid[2].ravel()
+    sigmanu2_arr = grid[3].ravel()
+    sigmax2_arr = grid[4].ravel()
+
+    print(f"Generating SMNLMS dataset ({len(tau_arr)} combinations) with Numba...")
+    t0 = time.time()
+
+    mse, msd, pup = evaluate_smnlms_numba(
+        tau_arr, beta_arr, n_arr, sigmanu2_arr, sigmax2_arr,
+        number_of_iterations, number_of_last_iterations, number_of_repeats
     )
 
-    data = {
-        'tau': [],
-        'beta': [],
-        'N': [],
-        'sigmanu2': [],
-        'sigmax2': [],
-        'MSE': [],
-        'MSD': [],
-        'Pup': []
-    }
+    elapsed = time.time() - t0
+    print(f"Done in {elapsed:.2f} seconds!")
 
-    for tau_index in range(len(tau_vector)):
-        for beta_index in range(len(beta_vector)):
-            for n_index in range(len(n_vector)):
-                for sigmanu2_index in range(len(sigmanu2_vector)):
-                    for sigmax2_index in range(len(sigmax2_vector)):
-                        data['tau'].append(tau_vector[tau_index])
-                        data['beta'].append(beta_vector[beta_index])
-                        data['N'].append(n_vector[n_index])
-                        data['sigmanu2'].append(sigmanu2_vector[sigmanu2_index])
-                        data['sigmax2'].append(sigmax2_vector[sigmax2_index])
-                        data['MSE'].append(mse[tau_index, beta_index, n_index, sigmanu2_index, sigmax2_index])
-                        data['MSD'].append(msd[tau_index, beta_index, n_index, sigmanu2_index, sigmax2_index])
-                        data['Pup'].append(pup[tau_index, beta_index, n_index, sigmanu2_index, sigmax2_index])
+    df = pd.DataFrame({
+        'tau': tau_arr,
+        'beta': beta_arr,
+        'N': n_arr.astype(int),
+        'sigmanu2': sigmanu2_arr,
+        'sigmax2': sigmax2_arr,
+        'MSE': mse,
+        'MSD': msd,
+        'Pup': pup
+    })
 
     output_path = './resultsSMNLMS.csv'
-    df = pd.DataFrame(data)
     df.to_csv(output_path, index=False)
     print(f"Dataset generated with {len(df)} rows at {output_path}")
