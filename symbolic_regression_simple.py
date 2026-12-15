@@ -169,8 +169,8 @@ def symbolic_regression_simple(X, y, target_name, total_checkpoints=5, step_iter
         constraints={"^": (-1, 1)},
         parsimony=1e-3,
         alpha=3,
-        ncycles_per_iteration=300,
-        topn=24,
+        ncycles_per_iteration=500,
+        topn=18,
         model_selection="best",
         verbosity=True,
         progress=True,
@@ -269,7 +269,7 @@ if __name__ == '__main__':
 
     total_start = time.time()
 
-    NUM_CHECKPOINTS = 5
+    NUM_CHECKPOINTS = 20
     STEP_ITERATIONS = 1000
 
     symbolic_regression_simple(
