@@ -1,0 +1,64 @@
+==================================================
+ SIMPLE MODEL EVALUATION - TARGET: MSE
+ CHECKPOINT: 1000 ITERATIONS
+==================================================
+
+[1] MODEL
+--------------------------------------------------
+Directory: simple_model_MSE\run_MSE
+Split: train 70% | validation 10% | test 20%
+Selection Criterion: Lowest Validation MSE
+Cumulative training time: 01h 30m 59s
+
+[METRICS - TRAIN SET]
+--------------------------------------------------
+MSE:  1.3190e-03
+RMSE: 3.6319e-02
+MAE:  8.5413e-03
+R2:   0.9975
+
+[METRICS - VALIDATION SET (SELECTION)]
+--------------------------------------------------
+MSE:  1.8376e-03
+RMSE: 4.2867e-02
+MAE:  7.8120e-03
+R2:   0.9957
+
+[METRICS - TEST SET (EVALUATED WITH BEST VAL EQUATION)]
+--------------------------------------------------
+MSE:  2.7078e-03
+RMSE: 5.2037e-02
+MAE:  9.8047e-03
+R2:   0.9954
+
+[SELECTED EQUATION (BY VALIDATION SET)]
+--------------------------------------------------
+Complexity: 22
+Val MSE:    1.8376e-03
+Equation:   ((sigmax2 * erfc((61.451874 - N_) * (beta_ * 0.62060267))) + sigmanu2) * ((((0.7856937 ^ N_) + beta_) * beta_) + 1.0721034)
+
+[HALL OF FAME WITH VALIDATION MSE]
+--------------------------------------------------
+    complexity      loss   val_mse     score                                                                                                                                                                 equation
+0            1  0.278954  0.183882  0.000000                                                                                                                                                                 sigmanu2
+1            3  0.228133  0.136406  0.100559                                                                                                                                                     sigmanu2 * 1.5471265
+2            4  0.227786  0.136804  0.001520                                                                                                                                                erf(sigmanu2) * 1.8296951
+3            5  0.216729  0.116010  0.049761                                                                                                                                           sigmanu2 * (2.0541122 ^ beta_)
+4            7  0.208373  0.113116  0.019658                                                                                                                             ((sigmanu2 + 0.1381662) ^ 5.5872064) ^ beta_
+5            8  0.208236  0.113854  0.000658                                                                                                                             erfc((0.3365522 - sigmanu2) * 9.485) ^ beta_
+6            9  0.179200  0.101944  0.150170                                                                                                                            exp(sigmanu2) - erf((beta_ * 394.00888) - N_)
+7           10  0.064813  0.072284  1.017003                                                                                                                     (sigmax2 * erfc((53.04349 - N_) * beta_)) + sigmanu2
+8           12  0.022161  0.024811  0.536592                                                                                                      (sigmanu2 * 1.5011746) + (sigmax2 * erfc((53.105366 - N_) * beta_))
+9           14  0.003759  0.004384  0.887097                                                                                            (sigmax2 * erfc((53.053886 - N_) * beta_)) + ((2.0461116 ^ beta_) * sigmanu2)
+10          15  0.003491  0.003958  0.073878                                                                                    ((erfc(beta_) ^ -0.41396207) * sigmanu2) + (sigmax2 * erfc(beta_ * (53.053886 - N_)))
+11          16  0.002541  0.003651  0.317585                                                                              (2.0461116 ^ beta_) * ((erfc(beta_ * ((61.251312 - N_) * 0.6248641)) * sigmax2) + sigmanu2)
+12          17  0.002256  0.003261  0.118952                                                                      (erfc(beta_) ^ -0.4123967) * (sigmanu2 + (sigmax2 * erfc((beta_ * 0.61932576) * (61.326576 - N_))))
+13          19  0.001858  0.002697  0.097130                                                                  ((inv(N_) + 1.9642514) ^ beta_) * ((sigmax2 * erfc(((61.32668 - N_) * 0.62245244) * beta_)) + sigmanu2)
+14          20  0.001572  0.002251  0.167273                                                               (sigmanu2 + (erfc((beta_ * 0.62193877) * (61.32668 - N_)) * sigmax2)) * exp(beta_ * (inv(N_) + 0.6337081))
+15          21  0.001524  0.002150  0.030607                                                         (sigmanu2 + (sigmax2 * erfc((beta_ * (61.451874 - N_)) * 0.620476))) * (((beta_ + inv(N_)) * beta_) + 1.0688848)
+16          22  0.001319  0.001838  0.144665                                              ((sigmax2 * erfc((61.451874 - N_) * (beta_ * 0.62060267))) + sigmanu2) * ((((0.7856937 ^ N_) + beta_) * beta_) + 1.0721034)
+17          24  0.001172  0.003528  0.059175                                             (exp(beta_ * (inv(N_) + 0.6367318)) * sigmanu2) + (((1.2640374 ^ N_) * erfc((322.67975 - tau) * (beta_ * beta_))) * sigmax2)
+18          25  0.001127  0.003449  0.039061                                   (((beta_ * (beta_ + inv(N_))) + 1.0688878) * sigmanu2) + (((-1.2639697) ^ N_) * (sigmax2 * erfc((beta_ * beta_) * (322.67984 - tau))))
+19          26  0.000921  0.003211  0.202236                             ((((beta_ + (0.7901122 ^ N_)) * beta_) + 1.0689298) * sigmanu2) + (((1.2640374 ^ N_) * sigmax2) * erfc(beta_ * ((322.67975 - tau) * beta_)))
+20          28  0.000806  0.003658  0.066159                (sigmanu2 + ((1.2533866 ^ N_) * (erfc(beta_ * (((sigmanu2 + 318.54782) - tau) * beta_)) * sigmax2))) * ((((0.7901122 ^ N_) + beta_) * beta_) + 1.0689298)
+21          30  0.000801  0.003660  0.003104  (sigmanu2 + ((1.2533866 ^ N_) * (erfc(beta_ * ((((sigmanu2 ^ 318.54782) + 318.54782) - tau) * beta_)) * sigmax2))) * (((beta_ + (0.7901122 ^ N_)) * beta_) + 1.0689298)
